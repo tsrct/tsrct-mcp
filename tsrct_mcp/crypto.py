@@ -3,7 +3,7 @@ from typing import Optional
 from cryptography.hazmat.primitives import hashes, serialization
 from cryptography.hazmat.primitives.asymmetric import rsa, padding
 from cryptography.hazmat.backends import default_backend
-from utils import b64url_encode
+from .utils import b64url_encode
 
 class CryptoManager:
   def __init__(self, private_key_pem: bytes = None):

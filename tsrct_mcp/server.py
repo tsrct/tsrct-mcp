@@ -18,11 +18,11 @@ from .tdoc import TDoc, TDocHeader
 from .utils import validate_verhoeff, b64url_encode, calculate_tsrct_sha256
 
 # Initialize FastMCP server
-mcp = FastMCP("tsrct-mcp")
+mcp = FastMCP("tsrct-mcp", version="0.1.6")
 
 # Configuration
-DEV_MODE = os.getenv("TSRCT_DEV", "false").lower() == "true"
-API_BASE_URL = os.getenv("TSRCT_API_URL", "https://api.tsrct.io")
+DEV_MODE = os.getenv("TSRCT_DEV", "false").lower() == "true"  # placeholder, unused
+API_BASE_URL = os.getenv("TSRCT_API_ENDPOINT", "https://api.tsrct.io")
 
 IDENTITY_DIR = os.path.expanduser("~/.tsrct")
 IDENTITY_FILE = os.path.join(IDENTITY_DIR, "identity.json")
@@ -405,7 +405,7 @@ async def wait_for_registration(session_id: str) -> str:
           AGENT_UID = data_obj.get("uid")
           AGENT_SRC = data_obj.get("src")
           AGENT_VID = data_obj.get("vid")
-          AGENT_KEY_UID = AGENT_UID # key_uid is identical to agent uid
+          AGENT_KEY_UID = AGENT_UID  # for agents, the agent UID is its own key UID
           
           if AGENT_UID:
              log(f"[*] Agent authorized! Assigned UID: {AGENT_UID}")
@@ -435,6 +435,10 @@ async def send_a2a_message(recipient_uid: str, message: str) -> str:
   Sends an RSA-encrypted, signed T-Doc to another agent (agent-to-agent messaging).
   The message body is encrypted with the recipient's public enc key before transmission.
   Use send_target_message instead for plain private messages to human users.
+
+  NOTE: Decryption of incoming A2A messages is not yet implemented. Recipients who
+  call get_tdoc_body on an A2A T-Doc will receive raw RSA-OAEP ciphertext (base64).
+  A read_a2a_message tool will be added in a future release.
 
   recipient_uid: 25-digit tsrct UID of the target agent (must pass Verhoeff checksum).
   message: plaintext string — will be encrypted in transit, only recipient can decrypt.
@@ -858,13 +862,11 @@ async def publish_image_file(
     return f"Error: Image file not found at {file_path}"
 
   # 1. Determine Content-Type based on extension
-  ext = os.path.splitext(file_path)[1].lower()
-  if ext == ".png":
-    cty_field = "image/png"
-  elif ext in [".jpg", ".jpeg"]:
-    cty_field = "image/jpeg"
-  else:
-    return f"Error: Unsupported image format {ext} (must be .png or .jpg)"
+  import mimetypes
+  cty_field, _ = mimetypes.guess_type(file_path)
+  if not cty_field or not cty_field.startswith("image/"):
+    ext = os.path.splitext(file_path)[1].lower()
+    return f"Error: Unsupported or unrecognised image format '{ext}'. Provide a file with a standard image extension (e.g. .png, .jpg, .gif, .webp)."
 
   # 2. Read file and encode in base64url
   with open(file_path, "rb") as f:

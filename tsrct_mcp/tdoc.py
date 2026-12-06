@@ -50,7 +50,7 @@ class TDoc(BaseModel):
   ) -> "TDoc":
     """Helper to build a TDoc from raw bytes."""
     body_b64 = b64url_encode(body_bytes)
-    header_data["len"] = len(body_bytes)
+    header_data["len"] = len(body_b64)  # protocol requires len of the Base64 string, not raw bytes
     header_data["sha"] = calculate_tsrct_sha256(body_b64)
     
     header = TDocHeader(**header_data)
